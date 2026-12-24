@@ -67,19 +67,29 @@ app.post("/visit", (req, res) => {
   res.json({ success: true });
 });
 
+
 app.get("/panel", (req, res) => {
   const auth = req.headers.authorization;
 
-  if (!auth || auth !== "Basic " +
-      Buffer.from(
-        process.env.PANEL_USER + ":" +
-        process.env.PANEL_PASSWORD
-      ).toString("base64")) {
+  const username = process.env.PANEL_USER;
+  const password = process.env.PANEL_PASSWORD;
+
+  if (!username || !password) {
+    return res.status(500).send(
+      "Brak konfiguracji logowania na serwerze."
+    );
+  }
+
+  const expected = "Basic " +
+    Buffer.from(username + ":" + password).toString("base64");
+
+  if (auth !== expected) {
     res.set("WWW-Authenticate", 'Basic realm="Panel"');
-    return res.status(401).send("Logowanie wymagane");
+    return res.status(401).send("Nieprawidłowy login lub hasło.");
   }
 
   let data = [];
+
   if (fs.existsSync(visits)) {
     data = JSON.parse(fs.readFileSync(visits, "utf8"));
   }
@@ -88,8 +98,4 @@ app.get("/panel", (req, res) => {
     data.reverse().map(v =>
       `<p>IP: ${v.ip} | Data: ${v.date}</p>`
     ).join(""));
-});
-
-app.listen(process.env.PORT || 3000, () => {
-  console.log("Serwer działa!");
 });
